@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SendLocal.App/SendLocal.App.csproj" />
+    <Project Path="src/SendLocal.Core/SendLocal.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SendLocal.Tests/SendLocal.Tests.csproj" />
+  </Folder>
+</Solution>
