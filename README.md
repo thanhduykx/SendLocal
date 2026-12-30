@@ -115,4 +115,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1   # tạo publish\SendLocal
 
 Giao thức giữa hai máy tính được mô tả trong [`Protocol.cs`](src/SendLocal.Core/Protocol.cs).
 
+## Giấy phép
+
+[MIT](LICENSE): được dùng, sửa và chia sẻ tự do, miễn là giữ lại thông báo bản quyền.
+
 Thư viện bên thứ ba đi kèm trong exe: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
