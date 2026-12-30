@@ -16,24 +16,17 @@ File đi thẳng giữa hai thiết bị: không qua Internet, không qua máy c
 - **Gửi cả thư mục:** giữ cấu trúc thư mục, file ẩn, thư mục rỗng và ngày sửa của file.
 - **Không ghi đè:** file trùng tên được lưu thành `ten (1).jpg`.
 
-## Cài đặt
+## Tải về
 
-Cần Windows 10 hoặc 11, bản 64-bit. SendLocal là một file `.exe` duy nhất, không cần cài đặt và không cần cài .NET để chạy.
+**[Tải SendLocal.exe](https://github.com/thanhduykx/SendLocal/releases/latest/download/SendLocal.exe)** (khoảng 70 MB, Windows 10 hoặc 11, bản 64-bit)
 
-Hiện chưa có bản dựng sẵn để tải, bạn tự tạo file exe như sau:
+Chỉ có một file, mở lên là chạy, không cần cài đặt. Lần đầu mở, Windows có thể hỏi:
 
-1. Cài [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) và [Git](https://git-scm.com/downloads).
-2. Mở PowerShell và chạy:
+- **SmartScreen cảnh báo:** exe chưa có chữ ký số. Bấm **More info → Run anyway**. Muốn chắc file không bị thay đổi thì so mã SHA-256
+  ở [trang phát hành](https://github.com/thanhduykx/SendLocal/releases/latest) với kết quả của lệnh `Get-FileHash .\SendLocal.exe`.
+- **Tường lửa:** chọn **Allow** cho mạng **Private**, nếu không máy khác sẽ không gửi tới được.
 
-   ```powershell
-   git clone https://github.com/thanhduykx/SendLocal.git
-   cd SendLocal
-   powershell -ExecutionPolicy Bypass -File .\build.ps1
-   ```
-
-3. Lấy file `publish\SendLocal.exe`, chép sang máy nào cũng chạy được.
-
-Lần đầu mở, Windows có thể hỏi về tường lửa: chọn **Allow** cho mạng **Private**. Exe chưa có chữ ký số nên SmartScreen cũng có thể cảnh báo.
+Muốn tự tạo exe từ mã nguồn, xem [Dành cho người phát triển](#dành-cho-người-phát-triển).
 
 ## Cách dùng
 
@@ -111,9 +104,15 @@ Viết bằng C# trên .NET 10: WPF cho giao diện, ASP.NET Core Kestrel cho tr
 | [`src/SendLocal.App`](src/SendLocal.App) | Giao diện Windows |
 | [`tests/SendLocal.Tests`](tests/SendLocal.Tests) | Test truyền file, gồm mất kết nối, dữ liệu hỏng và đường dẫn độc hại |
 
+Cần [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) và [Git](https://git-scm.com/downloads):
+
 ```powershell
-dotnet test    # chạy test
-./build.ps1    # tạo publish/SendLocal.exe
+git clone https://github.com/thanhduykx/SendLocal.git
+cd SendLocal
+dotnet test
+powershell -ExecutionPolicy Bypass -File .\build.ps1   # tạo publish\SendLocal.exe
 ```
 
 Giao thức giữa hai máy tính được mô tả trong [`Protocol.cs`](src/SendLocal.Core/Protocol.cs).
+
+Thư viện bên thứ ba đi kèm trong exe: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
