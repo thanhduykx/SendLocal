@@ -19,7 +19,7 @@ Nếu vẫn không được, kiểm tra SendLocal có được phép trong Windo
 Điện thoại không cần cài app, chỉ cần Chrome (hoặc Safari) và cùng Wi-Fi.
 
 1. Trên máy tính bấm **Kết nối điện thoại**, quét mã QR bằng camera điện thoại.
-2. Gửi vào máy tính: trên trang, bấm **Chọn ảnh, video, file**.
+2. Gửi vào máy tính: trên trang, bấm **Chọn ảnh, video, file**, rồi bấm **Nhận** trên máy tính.
 3. Gửi sang điện thoại: điện thoại đang mở trang sẽ hiện trong khung "Gửi tới". Thêm file, chọn điện thoại, bấm **Gửi**, rồi bấm
    **Tải về** trên điện thoại.
 
@@ -47,11 +47,12 @@ giữa chừng thì phải gửi lại file đang dở. Trình duyệt không ch
 
 ## Bảo mật
 
-- Chỉ chấp nhận địa chỉ mạng riêng. Nhận từ máy tính khác luôn phải bấm đồng ý.
+- Chỉ chấp nhận địa chỉ mạng riêng. Mọi lần nhận, từ máy tính hay điện thoại, đều phải bấm **Nhận**; trước đó
+  không có gì được ghi vào ổ đĩa.
 - Giữa hai máy tính, kết nối mã hóa TLS. Khi chọn máy từ danh sách, chứng chỉ phải khớp mã thiết bị mà máy đó đã phát trong mạng.
   Khi nhập IP bằng tay thì không có bước đối chiếu này. Tên máy do bên kia tự khai, nên hãy xem cả địa chỉ IP trước khi bấm nhận.
 - Trang cho điện thoại chưa chạy cho đến lần đầu bạn bấm **Kết nối điện thoại**; từ đó nó chạy mỗi khi SendLocal mở. Địa chỉ trang
-  chứa một mã ngẫu nhiên cố định: ai có mã và ở cùng mạng đều gửi và tải được mà không cần hỏi. Bấm **Đổi mã** để chặn các điện thoại cũ. Trang dùng HTTP, **không mã hóa**, vì chứng chỉ tự ký sẽ khiến trình duyệt chặn; đừng dùng
+  chứa một mã ngẫu nhiên cố định: ai có mã và ở cùng mạng đều tải được các file đang chia sẻ mà không cần hỏi. Bấm **Đổi mã** để chặn các điện thoại cũ. Trang dùng HTTP, **không mã hóa**, vì chứng chỉ tự ký sẽ khiến trình duyệt chặn; đừng dùng
   trên Wi-Fi công cộng cho file nhạy cảm.
 - Đường dẫn từ máy gửi được kiểm tra để không thể ghi ra ngoài thư mục nhận.
 

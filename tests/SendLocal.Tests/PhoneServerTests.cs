@@ -15,15 +15,18 @@ public sealed class PhoneServerTests : IAsyncLifetime, IPhoneHandler
 
     private readonly string _base = Directory.CreateTempSubdirectory("sendlocal-phone-").FullName;
     private readonly ConcurrentQueue<Exception?> _finished = new();
+    private Func<PhoneUpload, Task> _decide;
     private PhoneServer _server = null!;
     private HttpClient _phone = null!;
 
     private sealed record Started(string Id, int ChunkSize);
-    private sealed record State(int Index, long Offset, bool Done, string? Error);
+    private sealed record State(int Index, long Offset, bool Waiting, bool Done, string? Error);
+
+    public PhoneServerTests() => _decide = upload => upload.AcceptAsync(InboxFolder);
 
     public string DeviceName => "PC";
-    public string InboxFolder => Path.Combine(_base, "inbox");
-    void IPhoneHandler.UploadStarted(PhoneUpload upload) { }
+    private string InboxFolder => Path.Combine(_base, "inbox");
+    void IPhoneHandler.UploadOffered(PhoneUpload upload) => _decide(upload).GetAwaiter().GetResult();
     void IPhoneHandler.UploadFinished(PhoneUpload upload, Exception? error) => _finished.Enqueue(error);
 
     public async Task InitializeAsync()
@@ -199,11 +202,45 @@ public sealed class PhoneServerTests : IAsyncLifetime, IPhoneHandler
     }
 
     [Fact]
+    public async Task Nothing_is_written_before_the_user_accepts()
+    {
+        PhoneUpload? offered = null;
+        _decide = upload => { offered = upload; return Task.CompletedTask; };
+        var id = await StartAsync(("a.bin", 3));
+
+        Assert.True((await StateAsync(id)).Waiting);
+        var early = await PutAsync(id, 0, 0, [1, 2, 3]);
+        Assert.Equal((HttpStatusCode.Conflict, 0L, true), (early.Status, early.State!.Offset, early.State.Waiting));
+        Assert.False(Directory.Exists(InboxFolder));
+
+        await offered!.AcceptAsync(InboxFolder);
+        Assert.False((await StateAsync(id)).Waiting);
+        Assert.True((await PutAsync(id, 0, 0, [1, 2, 3])).State!.Done);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(Inbox("a.bin")));
+    }
+
+    [Fact]
+    public async Task Declined_upload_tells_the_phone_and_writes_nothing()
+    {
+        _decide = upload => upload.DeclineAsync();
+        var id = await StartAsync(("a.bin", 3));
+
+        Assert.Contains("từ chối", (await StateAsync(id)).Error);
+        Assert.Equal(HttpStatusCode.Gone, (await PutAsync(id, 0, 0, [1, 2, 3])).Status);
+        Assert.NotNull(Assert.Single(_finished));
+        Assert.False(Directory.Exists(InboxFolder));
+    }
+
+    [Fact]
     public async Task Upload_larger_than_the_disk_is_refused()
     {
-        var response = await _phone.PostAsJsonAsync("api/uploads", new { files = new[] { new { name = "x", size = long.MaxValue, modified = 0 } } });
-        Assert.Equal(HttpStatusCode.InsufficientStorage, response.StatusCode);
+        var id = await StartAsync(("x", long.MaxValue));
+
+        Assert.Contains("không đủ chỗ", (await StateAsync(id)).Error);
+        Assert.Empty(Directory.GetFileSystemEntries(InboxFolder));
     }
+
+    private async Task<State> StateAsync(string id) => (await _phone.GetFromJsonAsync<State>($"api/uploads/{id}"))!;
 
     [Fact]
     public async Task Shared_file_downloads_byte_identical_and_can_resume()

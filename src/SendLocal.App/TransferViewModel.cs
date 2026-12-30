@@ -46,13 +46,12 @@ public sealed partial class TransferViewModel : ObservableObject
             transfer.TotalBytes, transfer.Progress, transfer.Cancel, decision);
     }
 
-    public static TransferViewModel FromPhone(PhoneUpload upload, string folder)
+    public static TransferViewModel FromPhone(PhoneUpload upload, TaskCompletionSource<bool> decision)
     {
         var names = upload.Files.Take(3).Select(f => f.Name);
         var preview = string.Join(", ", names) + (upload.Files.Count > 3 ? "…" : "");
-        return new("Nhận từ điện thoại", $"{Describe(upload.Files.Count, upload.TotalBytes)} · {preview}",
-            upload.TotalBytes, upload.Progress, upload.Cancel, null)
-        { SavedTo = folder, Status = "Đang bắt đầu nhận…" };
+        return new($"Nhận từ {upload.Sender.Name} ({upload.Sender.Address})", $"{Describe(upload.Files.Count, upload.TotalBytes)} · {preview}",
+            upload.TotalBytes, upload.Progress, upload.Cancel, decision);
     }
 
     /// <summary>Stays active until the user stops sharing; its progress counts downloaded files, not bytes.</summary>

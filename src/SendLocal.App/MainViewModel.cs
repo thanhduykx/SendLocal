@@ -31,7 +31,6 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
     private string? _phoneKey;
     // Read by web requests on background threads.
     private volatile string _phoneDeviceName = "";
-    private volatile string _phoneInbox = "";
 
     public MainViewModel()
     {
@@ -81,8 +80,6 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial string ManualAddress { get; set; } = "";
-
-    partial void OnInboxFolderChanged(string value) => _phoneInbox = value;
 
     partial void OnDeviceNameChanged(string value)
     {
@@ -371,13 +368,22 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
     private bool CanSendToPhone() => Items.Count > 0;
 
     string IPhoneHandler.DeviceName => _phoneDeviceName;
-    string IPhoneHandler.InboxFolder => _phoneInbox;
 
-    void IPhoneHandler.UploadStarted(PhoneUpload upload) => _dispatcher.InvokeAsync(() =>
+    void IPhoneHandler.UploadOffered(PhoneUpload upload) => _dispatcher.InvokeAsync(async () =>
     {
-        var card = TransferViewModel.FromPhone(upload, _phoneInbox);
+        var decision = new TaskCompletionSource<bool>();
+        var card = TransferViewModel.FromPhone(upload, decision);
         _phoneUploads[upload] = card;
         Show(card);
+        AttentionNeeded?.Invoke();
+
+        if (!await decision.Task)
+        {
+            await upload.DeclineAsync();
+            return;
+        }
+        card.Accepted(InboxFolder);
+        await upload.AcceptAsync(InboxFolder);
     });
 
     void IPhoneHandler.UploadFinished(PhoneUpload upload, Exception? error) => _dispatcher.InvokeAsync(() =>

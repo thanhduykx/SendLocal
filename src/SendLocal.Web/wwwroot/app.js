@@ -155,8 +155,8 @@ class Upload {
     this.id = begun.id;
     if (this.cancelled) { navigator.sendBeacon(`api/uploads/${this.id}/cancel`); return; }
 
+    let state = await this.waitForApproval();
     this.started = performance.now();
-    let state = { index: 0, offset: 0, done: false };
     let ready = null;
     let skipped = 0;
     let rejected = 0;
@@ -193,6 +193,19 @@ class Upload {
       state = next;
     }
     this.finish('Đã gửi xong, dữ liệu khớp SHA-256.', true);
+  }
+
+  /** The person at the PC decides; nothing is sent before that. */
+  async waitForApproval() {
+    for (;;) {
+      this.status.textContent = 'Đang chờ bấm “Nhận” trên máy tính…';
+      const response = await this.request(`api/uploads/${this.id}`);
+      if (!response.ok) throw new Error('Máy tính không còn giữ lượt gửi này. Hãy gửi lại.');
+      const state = await response.json();
+      if (state.error) throw new Error(state.error);
+      if (!state.waiting) return state;
+      await wait(1000);
+    }
   }
 
   prepareAfter(index, offset, size) {

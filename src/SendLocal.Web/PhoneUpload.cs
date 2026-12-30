@@ -6,12 +6,13 @@ namespace SendLocal.Web;
 public sealed record PhoneFile(string Name, long Size, DateTime ModifiedUtc);
 
 /// <summary>Where the server is in a batch. The page follows this after every answer, which is what makes resuming work.</summary>
-internal sealed record UploadState(int Index, long Offset, bool Done, string? Error);
+internal sealed record UploadState(int Index, long Offset, bool Waiting, bool Done, string? Error);
 
 internal enum ChunkResult { Accepted, OutOfStep, Corrupted, Closed }
 
 /// <summary>
-/// A batch of files sent by a phone, received in order as chunks that each carry their own SHA-256.
+/// A batch of files offered by a phone. Nothing touches the disk until <see cref="AcceptAsync"/>.
+/// Files are then received in order, as chunks that each carry their own SHA-256.
 /// A chunk is only written when its hash and position are right, so a lost connection can continue where it stopped.
 /// </summary>
 public sealed class PhoneUpload
@@ -19,33 +20,58 @@ public sealed class PhoneUpload
     private readonly SemaphoreSlim _gate = new(1);
     private readonly Action<PhoneUpload, Exception?> _finished;
     private readonly List<string> _skipped = [];
-    private readonly string _folder;
-    private readonly string _staging;
+    private string? _folder;
+    private string? _staging;
     private FileStream? _part;
     private int _index;
     private long _offset;
     private bool _closed;
     private Exception? _error;
 
-    internal PhoneUpload(IReadOnlyList<PhoneFile> files, string folder, Action<PhoneUpload, Exception?> finished)
+    internal PhoneUpload(PhoneVisitor sender, IReadOnlyList<PhoneFile> files, Action<PhoneUpload, Exception?> finished)
     {
+        Sender = sender;
         Files = files;
         TotalBytes = files.Sum(f => f.Size);
         _finished = finished;
-        _folder = Directory.CreateDirectory(folder).FullName;
-        Inbox.EnsureFreeSpace(_folder, TotalBytes);
-        _staging = Inbox.CreateStagingFolder(_folder);
     }
 
     internal string Id { get; } = Guid.NewGuid().ToString("N");
     internal DateTime LastActivityUtc { get; private set; } = DateTime.UtcNow;
+    internal DateTime CreatedUtc { get; } = DateTime.UtcNow;
     internal bool IsClosed => _closed;
+    internal bool IsWaiting => !_closed && _staging is null;
 
+    public PhoneVisitor Sender { get; }
     public IReadOnlyList<PhoneFile> Files { get; }
     public long TotalBytes { get; }
     public TransferProgress Progress { get; } = new();
 
-    internal UploadState State => new(_index, _offset, _closed && _error is null, _error?.Message);
+    internal UploadState State => new(_index, _offset, IsWaiting, _closed && _error is null, _error?.Message);
+
+    /// <summary>Lets the phone start sending. A full or unwritable disk ends the upload with that reason.</summary>
+    public async Task AcceptAsync(string folder)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (!IsWaiting) return;
+            LastActivityUtc = DateTime.UtcNow;
+            _folder = Directory.CreateDirectory(folder).FullName;
+            Inbox.EnsureFreeSpace(_folder, TotalBytes);
+            _staging = Inbox.CreateStagingFolder(_folder);
+        }
+        catch (Exception ex) when (ex is TransferException or IOException or UnauthorizedAccessException)
+        {
+            await CloseAsync(new TransferException($"Máy tính không lưu được: {TransferException.Describe(ex)}", ex)).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public Task DeclineAsync() => AbortAsync("Máy tính đã từ chối nhận.");
 
     internal async Task<ChunkResult> WriteAsync(int index, long offset, ReadOnlyMemory<byte> data, byte[] sha256)
     {
@@ -54,7 +80,7 @@ public sealed class PhoneUpload
         {
             LastActivityUtc = DateTime.UtcNow;
             if (_closed) return _error is null ? ChunkResult.OutOfStep : ChunkResult.Closed;
-            if (index != _index || offset != _offset) return ChunkResult.OutOfStep;
+            if (IsWaiting || index != _index || offset != _offset) return ChunkResult.OutOfStep;
 
             var file = Files[_index];
             if (data.Length > file.Size - _offset || (data.Length == 0 && file.Size != 0)) return ChunkResult.Corrupted;
@@ -84,7 +110,7 @@ public sealed class PhoneUpload
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_closed || index != _index) return;
+            if (_closed || IsWaiting || index != _index) return;
             LastActivityUtc = DateTime.UtcNow;
             await ClosePartAsync().ConfigureAwait(false);
             _skipped.Add(Files[index].Name);
@@ -109,7 +135,7 @@ public sealed class PhoneUpload
     private FileStream OpenPart(PhoneFile file)
     {
         Progress.StartFile(file.Name);
-        return new FileStream(Path.Combine(_staging, "part"), new FileStreamOptions
+        return new FileStream(Path.Combine(_staging!, "part"), new FileStreamOptions
         {
             Mode = FileMode.Create,
             Access = FileAccess.Write,
@@ -124,7 +150,7 @@ public sealed class PhoneUpload
     {
         var path = _part!.Name;
         await ClosePartAsync().ConfigureAwait(false);
-        Inbox.Publish(path, _folder, file.Name, file.ModifiedUtc);
+        Inbox.Publish(path, _folder!, file.Name, file.ModifiedUtc);
         await AdvanceAsync().ConfigureAwait(false);
     }
 
@@ -152,7 +178,7 @@ public sealed class PhoneUpload
         _error = error;
         try { await ClosePartAsync().ConfigureAwait(false); }
         catch (IOException) { /* the disk problem is already being reported */ }
-        Inbox.DeleteStagingFolder(_staging);
+        if (_staging is not null) Inbox.DeleteStagingFolder(_staging);
         _finished(this, error);
     }
 }

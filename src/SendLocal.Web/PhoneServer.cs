@@ -19,9 +19,9 @@ namespace SendLocal.Web;
 public interface IPhoneHandler
 {
     string DeviceName { get; }
-    string InboxFolder { get; }
-    void UploadStarted(PhoneUpload upload);
-    /// <summary>Called exactly once per started upload. No error means every chunk matched its hash.</summary>
+    /// <summary>A phone wants to send. It waits until the upload is accepted or declined.</summary>
+    void UploadOffered(PhoneUpload upload);
+    /// <summary>Called exactly once per offered upload. No error means every chunk matched its hash.</summary>
     void UploadFinished(PhoneUpload upload, Exception? error);
 }
 
@@ -37,6 +37,8 @@ public sealed class PhoneServer : IAsyncDisposable
     private const int KeyLength = 8;
     private const int MaxFilesPerUpload = 20_000;
     private const int MaxOpenUploads = 32;
+    private static readonly TimeSpan DecisionTimeout = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan CleanupInterval = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan UploadLifetime = TimeSpan.FromMinutes(30);
     /// <summary>Generous, because browsers slow down the polling of a page in the background.</summary>
     private static readonly TimeSpan VisitorLifetime = TimeSpan.FromSeconds(12);
@@ -60,7 +62,7 @@ public sealed class PhoneServer : IAsyncDisposable
         _key = key;
         _handler = handler;
         _app = Build(port);
-        _cleanup = new Timer(_ => RemoveStale(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        _cleanup = new Timer(_ => RemoveStale(), null, CleanupInterval, CleanupInterval);
     }
 
     public string Key => _key;
@@ -143,6 +145,8 @@ public sealed class PhoneServer : IAsyncDisposable
         app.MapGet("/files/{share:int}/all.zip", DownloadZipAsync);
 
         app.MapPost("/api/uploads", StartUpload);
+        app.MapGet("/api/uploads/{id}", (string id) =>
+            _uploads.TryGetValue(id, out var upload) ? Results.Json(upload.State) : Results.NotFound());
         app.MapPut("/api/uploads/{id}/{index:int}/{offset:long}", WriteChunkAsync);
         app.MapPost("/api/uploads/{id}/skip/{index:int}", SkipFileAsync);
         app.MapPost("/api/uploads/{id}/cancel", CancelUploadAsync);
@@ -197,7 +201,7 @@ public sealed class PhoneServer : IAsyncDisposable
     private IResult ListShares(HttpContext context)
     {
         var phone = context.Connection.RemoteIpAddress!;
-        _visitors[phone] = (new PhoneVisitor(phone, DescribeDevice(context.Request.Headers.UserAgent.ToString())), DateTime.UtcNow);
+        _visitors[phone] = (Identify(context), DateTime.UtcNow);
         return Results.Json(new
         {
             device = _handler.DeviceName,
@@ -209,10 +213,15 @@ public sealed class PhoneServer : IAsyncDisposable
         });
     }
 
-    private static string DescribeDevice(string userAgent) =>
-        userAgent.Contains("iPhone") ? "iPhone" :
-        userAgent.Contains("iPad") ? "iPad" :
-        userAgent.Contains("Android") ? "Điện thoại Android" : "Trình duyệt web";
+    private static PhoneVisitor Identify(HttpContext context)
+    {
+        var userAgent = context.Request.Headers.UserAgent.ToString();
+        var name =
+            userAgent.Contains("iPhone") ? "iPhone" :
+            userAgent.Contains("iPad") ? "iPad" :
+            userAgent.Contains("Android") ? "Điện thoại Android" : "Trình duyệt web";
+        return new PhoneVisitor(context.Connection.RemoteIpAddress!, name);
+    }
 
     private bool TryGetShare(HttpContext context, int id, [NotNullWhen(true)] out PhoneShare? share) =>
         _shares.TryGetValue(id, out share) && share.IsVisibleTo(context.Connection.RemoteIpAddress);
@@ -296,7 +305,7 @@ public sealed class PhoneServer : IAsyncDisposable
 
     // ---- Phone -> PC ----
 
-    private IResult StartUpload(UploadRequest request)
+    private IResult StartUpload(HttpContext context, UploadRequest request)
     {
         if (request.Files is not { Count: > 0 and <= MaxFilesPerUpload } || request.Files.Any(f => f is null || f.Size < 0))
             return Results.BadRequest(new { error = "Danh sách file không hợp lệ." });
@@ -306,15 +315,14 @@ public sealed class PhoneServer : IAsyncDisposable
         PhoneUpload upload;
         try
         {
-            upload = new PhoneUpload([.. request.Files.Select(ToPhoneFile)], _handler.InboxFolder, _handler.UploadFinished);
+            upload = new PhoneUpload(Identify(context), [.. request.Files.Select(ToPhoneFile)], _handler.UploadFinished);
         }
-        catch (Exception ex) when (ex is TransferException or IOException or UnauthorizedAccessException or OverflowException)
+        catch (OverflowException)
         {
-            return Results.Json(new { error = $"Máy tính không lưu được: {TransferException.Describe(ex)}" },
-                statusCode: StatusCodes.Status507InsufficientStorage);
+            return Results.BadRequest(new { error = "Danh sách file không hợp lệ." });
         }
         _uploads[upload.Id] = upload;
-        _handler.UploadStarted(upload);
+        _handler.UploadOffered(upload);
         return Results.Json(new { id = upload.Id, chunkSize = MaxChunkBytes });
     }
 
@@ -383,6 +391,8 @@ public sealed class PhoneServer : IAsyncDisposable
             if (DateTime.UtcNow - visitor.Value.SeenUtc > VisitorLifetime) _visitors.TryRemove(visitor);
         foreach (var upload in _uploads.Values)
         {
+            if (upload.IsWaiting && DateTime.UtcNow - upload.CreatedUtc > DecisionTimeout)
+                _ = upload.AbortAsync("Không ai bấm nhận trên máy tính.");
             if (DateTime.UtcNow - upload.LastActivityUtc < UploadLifetime) continue;
             _uploads.TryRemove(upload.Id, out _);
             _ = upload.AbortAsync("Điện thoại không gửi tiếp.");

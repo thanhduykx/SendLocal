@@ -24,7 +24,7 @@
         <TextBlock Margin="0,16,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                    Text="Chỉ cần quét một lần: lưu trang ra màn hình chính của điện thoại, lần sau chạm vào là dùng được. Điện thoại phải cùng Wi-Fi với máy này. Phải quét lại nếu IP của máy này đổi." />
         <TextBlock Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                   Text="Ai có địa chỉ này và ở cùng mạng đều gửi, tải file được. Đổi mã để chặn các điện thoại cũ." />
+                   Text="Ai có địa chỉ này và ở cùng mạng đều tải được file bạn chia sẻ. File họ gửi tới chỉ được lưu khi bạn bấm Nhận. Đổi mã để chặn các điện thoại cũ." />
         <TextBlock Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                    Text="{Binding PortWarning}" />
         <Button Margin="0,8,0,0" Content="Đổi mã" Command="{Binding ReplaceKeyCommand}" />
