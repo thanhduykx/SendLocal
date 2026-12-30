@@ -1,75 +1,119 @@
 # SendLocal
 
-Gửi file và thư mục giữa các máy Windows, và giữa máy Windows với điện thoại, trong cùng mạng nội bộ. File đi thẳng từ máy này sang máy kia,
-không qua Internet, **không nén và không chuyển đổi**: file nhận được giống file gốc từng byte.
+Gửi file giữa các máy Windows và điện thoại trong cùng mạng Wi-Fi/LAN, **giữ nguyên chất lượng gốc**.
 
-## Giữa hai máy tính
+File đi thẳng giữa hai thiết bị: không qua Internet, không qua máy chủ trung gian, không nén ảnh hay video, không giới hạn dung lượng.
 
-1. Mở `SendLocal.exe` trên cả hai máy (cùng Wi-Fi hoặc cùng mạng LAN). Không cần cài gì thêm.
-2. Lần đầu Windows hỏi về tường lửa: chọn **Allow** cho mạng **Private**.
-3. Kéo thả file/thư mục vào cửa sổ, chọn máy nhận, bấm **Gửi**.
-4. Máy nhận bấm **Nhận**. File mặc định nằm ở `Downloads\SendLocal`.
+> **English:** SendLocal sends files between Windows PCs and phones over your local network, byte for byte, with SHA-256 checks.
+> Phones need no app: scan a QR code and use the browser. The interface is in Vietnamese.
 
-Không thấy máy kia? Nhập IP hiển thị ở ô "Máy này" của máy nhận.
-Nếu vẫn không được, kiểm tra SendLocal có được phép trong Windows Firewall không (TCP 47821, UDP 47820), và router có bật
-"AP/Client isolation" không.
+## Tính năng
 
-## Với điện thoại
+- **Máy tính ↔ máy tính:** các máy đang mở SendLocal tự hiện trong danh sách, chọn rồi gửi.
+- **Máy tính ↔ điện thoại:** điện thoại không cần cài app, chỉ cần quét mã QR và dùng trình duyệt.
+- **Luôn hỏi trước khi nhận:** hiện tên file, dung lượng và máy gửi. Chưa bấm **Nhận** thì chưa ghi gì vào ổ đĩa.
+- **Kiểm tra dữ liệu bằng SHA-256:** file sai mã hoặc dở dang bị xóa, không lẫn với file tốt.
+- **Gửi cả thư mục:** giữ cấu trúc thư mục, file ẩn, thư mục rỗng và ngày sửa của file.
+- **Không ghi đè:** file trùng tên được lưu thành `ten (1).jpg`.
 
-Điện thoại không cần cài app, chỉ cần Chrome (hoặc Safari) và cùng Wi-Fi.
+## Cài đặt
 
-1. Trên máy tính bấm **Kết nối điện thoại**, quét mã QR bằng camera điện thoại.
-2. Gửi vào máy tính: trên trang, bấm **Chọn ảnh, video, file**, rồi bấm **Nhận** trên máy tính.
-3. Gửi sang điện thoại: điện thoại đang mở trang sẽ hiện trong khung "Gửi tới". Thêm file, chọn điện thoại, bấm **Gửi**, rồi bấm
-   **Tải về** trên điện thoại.
+Cần Windows 10 hoặc 11, bản 64-bit. SendLocal là một file `.exe` duy nhất, không cần cài đặt và không cần cài .NET để chạy.
 
-Chỉ cần quét mã một lần: thêm trang vào màn hình chính của điện thoại, lần sau chạm biểu tượng là vào, miễn là SendLocal đang mở
-trên máy tính. Địa chỉ chứa IP của máy tính, nên phải quét lại nếu IP đổi (đặt IP cố định cho máy tính trong router để tránh việc này).
+Hiện chưa có bản dựng sẵn để tải, bạn tự tạo file exe như sau:
+
+1. Cài [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) và [Git](https://git-scm.com/downloads).
+2. Mở PowerShell và chạy:
+
+   ```powershell
+   git clone https://github.com/thanhduykx/SendLocal.git
+   cd SendLocal
+   powershell -ExecutionPolicy Bypass -File .\build.ps1
+   ```
+
+3. Lấy file `publish\SendLocal.exe`, chép sang máy nào cũng chạy được.
+
+Lần đầu mở, Windows có thể hỏi về tường lửa: chọn **Allow** cho mạng **Private**. Exe chưa có chữ ký số nên SmartScreen cũng có thể cảnh báo.
+
+## Cách dùng
+
+### Gửi giữa hai máy tính
+
+1. Mở SendLocal trên cả hai máy, cùng một mạng.
+2. Kéo thả file hoặc thư mục vào cửa sổ.
+3. Chọn máy nhận trong khung **Gửi tới**, bấm **Gửi**.
+4. Máy kia bấm **Nhận**. File được lưu vào `Downloads\SendLocal`, đổi được trong app.
+
+### Kết nối điện thoại (làm một lần)
+
+1. Trên máy tính, bấm **Kết nối điện thoại**.
+2. Quét mã QR bằng camera điện thoại. Trang SendLocal mở trong trình duyệt.
+3. Thêm trang vào màn hình chính. Lần sau chỉ cần chạm biểu tượng, miễn là SendLocal đang mở trên máy tính.
+
+### Điện thoại gửi sang máy tính
+
+1. Trên trang, bấm **Chọn ảnh, video, file**.
+2. Trên máy tính, bấm **Nhận**.
 
 Mất Wi-Fi hoặc khóa màn hình giữa chừng thì trang tự gửi tiếp từ chỗ dừng, miễn là trang chưa bị đóng.
 
-Trang gửi đúng dữ liệu mà hệ điều hành đưa cho trình duyệt, nhưng chính điện thoại có thể sửa ảnh trước đó:
+### Máy tính gửi sang điện thoại
 
-- **Android** có thể bỏ vị trí GPS khi chọn bằng khung chọn ảnh. Hãy chọn từ ứng dụng Files (Tệp).
-- **iPhone** có thể đổi HEIC sang JPEG. Trong khung chọn ảnh, bấm Tùy chọn và chọn "Hiện tại", hoặc lưu ảnh vào Tệp rồi chọn từ đó.
+1. Mở trang SendLocal trên điện thoại. Điện thoại sẽ hiện trong khung **Gửi tới** trên máy tính.
+2. Thêm file, chọn điện thoại, bấm **Gửi**.
+3. Trên điện thoại, bấm **Tải về**, hoặc **Tải tất cả** để lấy một file zip.
 
-## Đảm bảo dữ liệu nguyên vẹn
+## Giữ ảnh gốc khi gửi từ điện thoại
 
-- Truyền đúng các byte gốc; mỗi file (hoặc mỗi đoạn 4 MB khi gửi từ điện thoại) có mã SHA-256, máy nhận tính lại và so sánh.
-  Riêng khi điện thoại tải về, trình duyệt chỉ kiểm tra đủ dung lượng, không đối chiếu SHA-256.
-- Chỉ file khớp mã mới xuất hiện trong thư mục nhận. File dở dang hoặc sai mã bị xóa.
-- Giữ tên, cấu trúc thư mục, file ẩn, thư mục rỗng, ngày tạo và ngày sửa của file.
-- Không ghi đè: file trùng tên được lưu thành `ten (1).ext`.
-- Symlink/junction không được gửi; ứng dụng báo số lượng đã bỏ qua.
+SendLocal gửi đúng dữ liệu nhận được từ trình duyệt, nhưng điện thoại có thể tự sửa ảnh trước đó:
 
-Không giữ: quyền truy cập NTFS, alternate data streams, thuộc tính ẩn/chỉ đọc. Giữa hai máy tính, bị ngắt
-giữa chừng thì phải gửi lại file đang dở. Trình duyệt không cho biết ngày tạo, nên file từ điện thoại chỉ giữ ngày sửa.
+| Điện thoại | Có thể xảy ra | Cách tránh |
+| --- | --- | --- |
+| iPhone | Ảnh HEIC bị đổi sang JPEG | Trong khung chọn ảnh, bấm **Tùy chọn** rồi chọn **Hiện tại** |
+| Android | Ảnh bị bỏ vị trí GPS | Chọn ảnh từ ứng dụng **Files (Tệp)** thay vì khung chọn ảnh |
+
+## Xử lý sự cố
+
+| Vấn đề | Cách xử lý |
+| --- | --- |
+| Không thấy máy kia trong danh sách | Nhập IP hiện ở ô **Máy này** của máy nhận vào ô nhập IP |
+| Vẫn không kết nối được | Cho phép SendLocal trong Windows Firewall; tắt "AP isolation" hoặc "Client isolation" trong router |
+| Điện thoại không mở được trang | Kiểm tra điện thoại cùng Wi-Fi và SendLocal đang mở trên máy tính |
+| Trang đã lưu trên điện thoại không còn vào được | IP của máy tính đã đổi: quét lại mã QR. Đặt IP cố định cho máy tính trong router để tránh |
+
+SendLocal dùng các cổng TCP 47821 (gửi giữa máy tính), UDP 47820 (tìm máy) và TCP 47822 (trang cho điện thoại).
+
+## Giới hạn
+
+- Giữa hai máy tính, bị ngắt giữa chừng thì phải gửi lại file đang dở.
+- Khi điện thoại tải về, trình duyệt không đối chiếu SHA-256.
+- Không giữ quyền truy cập NTFS, alternate data streams và thuộc tính ẩn/chỉ đọc. File từ điện thoại không có ngày tạo gốc.
+- Symlink và junction không được gửi; app báo số lượng đã bỏ qua.
 
 ## Bảo mật
 
-- Chỉ chấp nhận địa chỉ mạng riêng. Mọi lần nhận, từ máy tính hay điện thoại, đều phải bấm **Nhận**; trước đó
-  không có gì được ghi vào ổ đĩa.
-- Giữa hai máy tính, kết nối mã hóa TLS. Khi chọn máy từ danh sách, chứng chỉ phải khớp mã thiết bị mà máy đó đã phát trong mạng.
-  Khi nhập IP bằng tay thì không có bước đối chiếu này. Tên máy do bên kia tự khai, nên hãy xem cả địa chỉ IP trước khi bấm nhận.
-- Trang cho điện thoại chưa chạy cho đến lần đầu bạn bấm **Kết nối điện thoại**; từ đó nó chạy mỗi khi SendLocal mở. Địa chỉ trang
-  chứa một mã ngẫu nhiên cố định: ai có mã và ở cùng mạng đều tải được các file đang chia sẻ mà không cần hỏi. Bấm **Đổi mã** để chặn các điện thoại cũ. Trang dùng HTTP, **không mã hóa**, vì chứng chỉ tự ký sẽ khiến trình duyệt chặn; đừng dùng
-  trên Wi-Fi công cộng cho file nhạy cảm.
-- Đường dẫn từ máy gửi được kiểm tra để không thể ghi ra ngoài thư mục nhận.
+- Chỉ chấp nhận kết nối từ địa chỉ mạng riêng.
+- **Giữa hai máy tính:** kết nối mã hóa TLS. Khi chọn máy từ danh sách, app kiểm tra đúng thiết bị đã hiện trong mạng; khi nhập IP bằng
+  tay thì không có bước này. Tên máy do bên gửi tự đặt, nên hãy xem cả địa chỉ IP trước khi bấm **Nhận**.
+- **Trang cho điện thoại dùng HTTP, không mã hóa.** Đừng dùng trên Wi-Fi công cộng cho file nhạy cảm.
+- Địa chỉ trang chứa một mã bí mật. Ai có địa chỉ này và ở cùng mạng đều tải được file bạn đang chia sẻ. Bấm **Đổi mã** để chặn các
+  điện thoại cũ. Trang chỉ bắt đầu chạy sau lần đầu bạn bấm **Kết nối điện thoại**.
+- Tên file từ máy gửi được kiểm tra để không thể ghi ra ngoài thư mục nhận.
 
-## Mã nguồn
+## Dành cho người phát triển
+
+Viết bằng C# trên .NET 10: WPF cho giao diện, ASP.NET Core Kestrel cho trang điện thoại.
 
 | Thư mục | Nội dung |
 | --- | --- |
-| `src/SendLocal.Core` | Tìm máy, giao thức truyền, ghi file an toàn. Không phụ thuộc giao diện. |
-| `src/SendLocal.Web` | Máy chủ web và trang cho điện thoại. |
-| `src/SendLocal.App` | Giao diện WPF. |
-| `tests/SendLocal.Tests` | Test truyền file qua loopback, gồm các trường hợp lỗi và đường dẫn độc hại. |
-
-Cần .NET 10 SDK:
+| [`src/SendLocal.Core`](src/SendLocal.Core) | Tìm máy, giao thức truyền, ghi file an toàn; không phụ thuộc giao diện |
+| [`src/SendLocal.Web`](src/SendLocal.Web) | Máy chủ web và trang cho điện thoại |
+| [`src/SendLocal.App`](src/SendLocal.App) | Giao diện Windows |
+| [`tests/SendLocal.Tests`](tests/SendLocal.Tests) | Test truyền file, gồm mất kết nối, dữ liệu hỏng và đường dẫn độc hại |
 
 ```powershell
-dotnet test
-./build.ps1   # tạo publish/SendLocal.exe
+dotnet test    # chạy test
+./build.ps1    # tạo publish/SendLocal.exe
 ```
 
-Giao thức giữa hai máy tính được mô tả trong `src/SendLocal.Core/Protocol.cs`.
+Giao thức giữa hai máy tính được mô tả trong [`Protocol.cs`](src/SendLocal.Core/Protocol.cs).
