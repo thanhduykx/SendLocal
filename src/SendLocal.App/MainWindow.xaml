@@ -1,7 +1,7 @@
 <Window x:Class="SendLocal.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SendLocal" Icon="app.ico" Width="980" Height="700" MinWidth="820" MinHeight="560"
+        Title="SendLocal" Icon="app.ico" Width="980" Height="760" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Show" />
@@ -25,6 +25,34 @@
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
+        <!-- Compact rows, so that everyone in a small office fits without scrolling. -->
+        <Style x:Key="TargetRow" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="ToolTip" Value="{Binding Name}" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="4" Padding="0,6,8,6">
+                            <DockPanel>
+                                <Border x:Name="Mark" DockPanel.Dock="Left" Width="3" CornerRadius="2" Margin="0,0,7,0" />
+                                <ContentPresenter />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter TargetName="Mark" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="20">
@@ -45,23 +73,25 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource Heading}" Text="Máy này" />
-                    <TextBox Margin="0,10,0,0" MaxLength="60" AutomationProperties.Name="Tên máy này"
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,4" Text="Tên người khác nhìn thấy (sửa rồi nhấn Enter)" />
+                    <TextBox MaxLength="60" AutomationProperties.Name="Tên máy này" KeyDown="OnNameKeyDown"
                              Text="{Binding DeviceName, UpdateSourceTrigger=LostFocus}" />
                     <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
                                Text="{Binding OwnAddress, StringFormat=IP: {0}}" ToolTip="{Binding OwnAddress}" />
-                    <TextBlock Style="{StaticResource Muted}" Margin="0,14,0,0" Text="File nhận được lưu ở" />
-                    <TextBlock Margin="0,2,0,10" Text="{Binding InboxFolder}" ToolTip="{Binding InboxFolder}"
-                               TextTrimming="CharacterEllipsis" />
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Mở" Command="{Binding OpenInboxCommand}" />
-                        <Button Margin="8,0,0,0" Content="Đổi…" Command="{Binding ChangeInboxCommand}" />
-                    </StackPanel>
+                    <DockPanel Margin="0,12,0,0">
+                        <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="Đổi…" Command="{Binding ChangeInboxCommand}" />
+                        <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Mở" Command="{Binding OpenInboxCommand}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Muted}" Text="File nhận được lưu ở" />
+                            <TextBlock Text="{Binding InboxFolder}" ToolTip="{Binding InboxFolder}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DockPanel>
                 </StackPanel>
             </Border>
 
             <Border Grid.Row="2" Style="{StaticResource Card}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Heading}" Text="Gửi tới" />
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Heading}" Text="{Binding Targets.Count, StringFormat=Gửi tới ({0})}" />
                     <StackPanel DockPanel.Dock="Bottom">
                         <Button HorizontalAlignment="Stretch" Command="{Binding OpenPhonePageCommand}" AutomationProperties.Name="Kết nối điện thoại">
                             <StackPanel Orientation="Horizontal">
@@ -75,19 +105,15 @@
                     </StackPanel>
                     <Grid Margin="0,10,0,0">
                         <ListBox ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}"
-                                 AutomationProperties.Name="Các thiết bị tìm thấy" Background="Transparent" BorderThickness="0"
+                                 AutomationProperties.Name="Các thiết bị tìm thấy" ItemContainerStyle="{StaticResource TargetRow}" Background="Transparent" BorderThickness="0"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="2,6">
-                                        <TextBlock Style="{StaticResource Glyph}" FontSize="20" Text="{Binding Icon}" />
-                                        <StackPanel Margin="12,0,0,0">
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="190" HorizontalAlignment="Left" />
-                                            <TextBlock Style="{StaticResource Muted}" MaxWidth="190" HorizontalAlignment="Left">
-                                                <Run Text="{Binding Address, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Kind, Mode=OneWay}" />
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="16" Text="{Binding Icon}" />
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" VerticalAlignment="Center" Text="{Binding Address}" />
+                                        <TextBlock Margin="10,0" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>

@@ -32,7 +32,8 @@ Muốn tự tạo exe từ mã nguồn, xem [Dành cho người phát triển](#
 
 ### Gửi giữa hai máy tính
 
-1. Mở SendLocal trên cả hai máy, cùng một mạng.
+1. Mở SendLocal trên cả hai máy, cùng một mạng. Đặt tên dễ nhận ra ở ô **Máy này** (ví dụ "Lan - Kế toán") rồi nhấn Enter;
+   các máy khác thấy tên mới sau vài giây.
 2. Kéo thả file hoặc thư mục vào cửa sổ.
 3. Chọn máy nhận trong khung **Gửi tới**, bấm **Gửi**.
 4. Máy kia bấm **Nhận**. File được lưu vào `Downloads\SendLocal`, đổi được trong app.

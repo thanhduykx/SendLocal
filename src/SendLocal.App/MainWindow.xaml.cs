@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 
 namespace SendLocal.App;
@@ -13,11 +15,19 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         DataContext = _viewModel;
         _viewModel.AttentionNeeded += FlashTaskbar;
         _viewModel.PhonePageRequested += ShowPhoneWindow;
         // Files dropped onto the exe icon in Explorer arrive as command-line arguments.
         _viewModel.AddPaths(Environment.GetCommandLineArgs().Skip(1).Where(System.IO.Path.Exists).Select(System.IO.Path.GetFullPath));
+    }
+
+    private void OnNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        ((TextBox)sender).GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
+        e.Handled = true;
     }
 
     private void OnDragOver(object sender, DragEventArgs e)
