@@ -6,7 +6,8 @@ namespace SendLocal.Core;
 /// <summary>One file or directory in an offer. <see cref="Path"/> is relative and uses '/'.</summary>
 public sealed record FileEntry(string Path, long Size, DateTime ModifiedUtc, DateTime CreatedUtc, bool IsDirectory);
 
-public sealed record Offer(int Version, string SenderName, IReadOnlyList<FileEntry> Entries);
+/// <param name="Previews">Optional; version 1.0 neither sends nor notices it.</param>
+public sealed record Offer(int Version, string SenderName, IReadOnlyList<FileEntry> Entries, IReadOnlyList<byte[]?>? Previews = null);
 
 public sealed record Reply(bool Ok, string? Message = null);
 

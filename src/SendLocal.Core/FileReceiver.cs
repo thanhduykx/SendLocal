@@ -14,6 +14,7 @@ public sealed class IncomingTransfer : IDisposable
         SenderName = offer.SenderName;
         Address = address;
         Entries = offer.Entries;
+        Previews = Core.Previews.Sanitize(offer.Previews);
         FileCount = offer.Entries.Count(e => !e.IsDirectory);
         TotalBytes = offer.Entries.Sum(e => e.Size);
         _cts = CancellationTokenSource.CreateLinkedTokenSource(stop);
@@ -23,6 +24,7 @@ public sealed class IncomingTransfer : IDisposable
     public string SenderName { get; }
     public IPAddress Address { get; }
     public IReadOnlyList<FileEntry> Entries { get; }
+    public IReadOnlyList<byte[]> Previews { get; }
     public int FileCount { get; }
     public long TotalBytes { get; }
     public TransferProgress Progress { get; } = new();

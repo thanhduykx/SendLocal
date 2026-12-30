@@ -261,7 +261,8 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
         try
         {
             var sender = new FileSender(EffectiveName(DeviceName));
-            await Task.Run(() => sender.SendAsync(endPoint, id, plan, progress, cts.Token));
+            var previews = await PreviewImages.CreateAsync(plan);
+            await Task.Run(() => sender.SendAsync(endPoint, id, plan, progress, cts.Token, previews));
         }
         catch (Exception) when (cts.IsCancellationRequested)
         {

@@ -14,7 +14,8 @@ public sealed class FileSender(string senderName)
     /// </summary>
     /// <param name="expectedDeviceId">Id from discovery, or null for an address typed by hand.</param>
     public async Task SendAsync(
-        IPEndPoint target, string? expectedDeviceId, SendPlan plan, TransferProgress progress, CancellationToken ct)
+        IPEndPoint target, string? expectedDeviceId, SendPlan plan, TransferProgress progress, CancellationToken ct,
+        IReadOnlyList<byte[]>? previews = null)
     {
         if (!LocalNetwork.IsLocal(target.Address))
             throw new TransferException("SendLocal chỉ gửi tới địa chỉ trong mạng nội bộ.");
@@ -27,7 +28,7 @@ public sealed class FileSender(string senderName)
             using var stream = await ConnectAsync(client, target, expectedDeviceId, ct).ConfigureAwait(false);
             using var idle = new IdleTimer(Protocol.IdleTimeout, ct);
 
-            var offer = new Offer(Protocol.Version, senderName, [.. plan.Items.Select(i => i.Entry)]);
+            var offer = new Offer(Protocol.Version, senderName, [.. plan.Items.Select(i => i.Entry)], previews);
             await Protocol.WriteMessageAsync(stream, offer, idle.Token).ConfigureAwait(false);
             await WaitForAcceptanceAsync(stream, ct).ConfigureAwait(false);
 

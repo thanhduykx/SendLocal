@@ -220,6 +220,18 @@ public sealed class PhoneServerTests : IAsyncLifetime, IPhoneHandler
     }
 
     [Fact]
+    public async Task Previews_reach_the_user_before_accepting()
+    {
+        PhoneUpload? offered = null;
+        _decide = upload => { offered = upload; return Task.CompletedTask; };
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 9];
+        await _phone.PostAsJsonAsync("api/uploads",
+            new { files = new[] { new { name = "a.jpg", size = 1, modified = 0 } }, previews = new[] { jpeg, [1, 2, 3, 4] } });
+        Assert.Equal([jpeg], offered!.Previews);
+        Assert.False(Directory.Exists(InboxFolder));
+    }
+
+    [Fact]
     public async Task Declined_upload_tells_the_phone_and_writes_nothing()
     {
         _decide = upload => upload.DeclineAsync();

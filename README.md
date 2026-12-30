@@ -11,7 +11,7 @@ File đi thẳng giữa hai thiết bị: không qua Internet, không qua máy c
 
 - **Máy tính ↔ máy tính:** các máy đang mở SendLocal tự hiện trong danh sách, chọn rồi gửi.
 - **Máy tính ↔ điện thoại:** điện thoại không cần cài app, chỉ cần quét mã QR và dùng trình duyệt.
-- **Luôn hỏi trước khi nhận:** hiện tên file, dung lượng và máy gửi. Chưa bấm **Nhận** thì chưa ghi gì vào ổ đĩa.
+- **Luôn hỏi trước khi nhận:** hiện tên file, dung lượng, máy gửi và ảnh xem trước (tối đa 4 ảnh, video hoặc tài liệu). Chưa bấm **Nhận** thì chưa ghi gì vào ổ đĩa.
 - **Kiểm tra dữ liệu bằng SHA-256:** file sai mã hoặc dở dang bị xóa, không lẫn với file tốt.
 - **Gửi cả thư mục:** giữ cấu trúc thư mục, file ẩn, thư mục rỗng và ngày sửa của file.
 - **Không ghi đè:** file trùng tên được lưu thành `ten (1).jpg`.
@@ -92,6 +92,7 @@ SendLocal dùng các cổng TCP 47821 (gửi giữa máy tính), UDP 47820 (tìm
 - **Trang cho điện thoại dùng HTTP, không mã hóa.** Đừng dùng trên Wi-Fi công cộng cho file nhạy cảm.
 - Địa chỉ trang chứa một mã bí mật. Ai có địa chỉ này và ở cùng mạng đều tải được file bạn đang chia sẻ. Bấm **Đổi mã** để chặn các
   điện thoại cũ. Trang chỉ bắt đầu chạy sau lần đầu bạn bấm **Kết nối điện thoại**.
+- Ảnh xem trước là bản JPEG nhỏ, được gửi trước khi người nhận trả lời, nên họ thấy nó dù sau đó bấm **Từ chối**.
 - Tên file từ máy gửi được kiểm tra để không thể ghi ra ngoài thư mục nhận.
 
 ## Dành cho người phát triển

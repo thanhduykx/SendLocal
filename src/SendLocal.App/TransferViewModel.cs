@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SendLocal.Core;
@@ -43,7 +44,8 @@ public sealed partial class TransferViewModel : ObservableObject
         var preview = string.Join(", ", names.Take(3)) + (names.Count > 3 ? "…" : "");
         return new($"Nhận từ {transfer.SenderName} ({transfer.Address})",
             $"{Describe(transfer.FileCount, transfer.TotalBytes)} · {preview}",
-            transfer.TotalBytes, transfer.Progress, transfer.Cancel, decision);
+            transfer.TotalBytes, transfer.Progress, transfer.Cancel, decision)
+        { Previews = PreviewImages.Decode(transfer.Previews) };
     }
 
     public static TransferViewModel FromPhone(PhoneUpload upload, TaskCompletionSource<bool> decision)
@@ -51,7 +53,8 @@ public sealed partial class TransferViewModel : ObservableObject
         var names = upload.Files.Take(3).Select(f => f.Name);
         var preview = string.Join(", ", names) + (upload.Files.Count > 3 ? "…" : "");
         return new($"Nhận từ {upload.Sender.Name} ({upload.Sender.Address})", $"{Describe(upload.Files.Count, upload.TotalBytes)} · {preview}",
-            upload.TotalBytes, upload.Progress, upload.Cancel, decision);
+            upload.TotalBytes, upload.Progress, upload.Cancel, decision)
+        { Previews = PreviewImages.Decode(upload.Previews) };
     }
 
     /// <summary>Stays active until the user stops sharing; its progress counts downloaded files, not bytes.</summary>
@@ -62,6 +65,7 @@ public sealed partial class TransferViewModel : ObservableObject
     private PhoneShare? _share;
 
     public string CancelText { get; private init; } = "Hủy";
+    public IReadOnlyList<BitmapSource> Previews { get; private init; } = [];
     public string Title { get; }
     public string Summary { get; }
     public string? SavedTo { get; private set; }

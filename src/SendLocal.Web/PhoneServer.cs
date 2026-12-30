@@ -53,7 +53,7 @@ public sealed class PhoneServer : IAsyncDisposable
     private int _nextShareId;
 
     private sealed record UploadFile(string? Name, long Size, long Modified);
-    private sealed record UploadRequest(IReadOnlyList<UploadFile>? Files);
+    private sealed record UploadRequest(IReadOnlyList<UploadFile>? Files, IReadOnlyList<byte[]?>? Previews);
 
     private volatile string _key;
 
@@ -163,7 +163,7 @@ public sealed class PhoneServer : IAsyncDisposable
 
         var headers = context.Response.Headers;
         headers.CacheControl = "no-store";
-        headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+        headers.ContentSecurityPolicy = "default-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
         headers["Referrer-Policy"] = "no-referrer"; // The address holds the key.
         headers.XContentTypeOptions = "nosniff";
 
@@ -315,7 +315,8 @@ public sealed class PhoneServer : IAsyncDisposable
         PhoneUpload upload;
         try
         {
-            upload = new PhoneUpload(Identify(context), [.. request.Files.Select(ToPhoneFile)], _handler.UploadFinished);
+            upload = new PhoneUpload(Identify(context), [.. request.Files.Select(ToPhoneFile)],
+                Previews.Sanitize(request.Previews), _handler.UploadFinished);
         }
         catch (OverflowException)
         {

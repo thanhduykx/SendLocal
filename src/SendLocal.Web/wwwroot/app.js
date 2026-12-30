@@ -76,6 +76,65 @@ function element(tag, className, text) {
 
 // ---- Phone -> PC ----
 
+const PREVIEW_COUNT = 4;
+const PREVIEW_PIXELS = 320;
+
+function once(target, event) {
+  return new Promise((resolve, reject) => {
+    target.addEventListener(event, resolve, { once: true });
+    target.addEventListener('error', () => reject(new Error(event)), { once: true });
+  });
+}
+
+function drawPreview(source, width, height) {
+  const scale = Math.min(1, PREVIEW_PIXELS / Math.max(width, height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff'; // JPEG has no transparency.
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+}
+
+async function previewImage(file) {
+  const bitmap = await createImageBitmap(file);
+  try { return drawPreview(bitmap, bitmap.width, bitmap.height); } finally { bitmap.close(); }
+}
+
+async function previewVideo(file) {
+  const video = document.createElement('video');
+  const url = URL.createObjectURL(file);
+  try {
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.src = url;
+    await once(video, 'loadeddata');
+    video.currentTime = Math.min(1, video.duration / 2 || 0);
+    await once(video, 'seeked');
+    return drawPreview(video, video.videoWidth, video.videoHeight);
+  } finally {
+    video.removeAttribute('src');
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Small pictures for the PC's question. Files the browser cannot show simply have none. */
+async function makePreviews(files) {
+  const previews = [];
+  for (const file of files.filter(f => /^(image|video)[/]/.test(f.type)).slice(0, PREVIEW_COUNT)) {
+    try {
+      const preview = await Promise.race([
+        file.type.startsWith('image/') ? previewImage(file) : previewVideo(file),
+        wait(4000)]);
+      if (preview) previews.push(preview);
+    } catch { /* unsupported format */ }
+  }
+  return previews;
+}
+
 class UnreadableFile extends Error {}
 
 async function readChunk(file, offset, size) {
@@ -144,11 +203,13 @@ class Upload {
   }
 
   async transfer() {
-    this.status.textContent = 'Đang bắt đầu…';
+    this.status.textContent = 'Đang chuẩn bị…';
+    const previews = await makePreviews(this.files);
+    if (this.cancelled) return;
     const answer = await this.request('api/uploads', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ files: this.files.map(f => ({ name: f.name, size: f.size, modified: f.lastModified })) }),
+      body: JSON.stringify({ files: this.files.map(f => ({ name: f.name, size: f.size, modified: f.lastModified })), previews }),
     });
     const begun = await answer.json();
     if (!answer.ok) throw new Error(begun.error);

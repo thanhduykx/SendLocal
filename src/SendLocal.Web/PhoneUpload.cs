@@ -28,10 +28,11 @@ public sealed class PhoneUpload
     private bool _closed;
     private Exception? _error;
 
-    internal PhoneUpload(PhoneVisitor sender, IReadOnlyList<PhoneFile> files, Action<PhoneUpload, Exception?> finished)
+    internal PhoneUpload(PhoneVisitor sender, IReadOnlyList<PhoneFile> files, IReadOnlyList<byte[]> previews, Action<PhoneUpload, Exception?> finished)
     {
         Sender = sender;
         Files = files;
+        Previews = previews;
         TotalBytes = files.Sum(f => f.Size);
         _finished = finished;
     }
@@ -44,6 +45,7 @@ public sealed class PhoneUpload
 
     public PhoneVisitor Sender { get; }
     public IReadOnlyList<PhoneFile> Files { get; }
+    public IReadOnlyList<byte[]> Previews { get; }
     public long TotalBytes { get; }
     public TransferProgress Progress { get; } = new();
 
