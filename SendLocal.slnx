@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/SendLocal.App/SendLocal.App.csproj" />
     <Project Path="src/SendLocal.Core/SendLocal.Core.csproj" />
+    <Project Path="src/SendLocal.Web/SendLocal.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/SendLocal.Tests/SendLocal.Tests.csproj" />

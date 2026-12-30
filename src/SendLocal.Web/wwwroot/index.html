@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>SendLocal</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>SendLocal</h1>
+      <p id="device" class="muted">Đang kết nối với máy tính…</p>
+    </header>
+
+    <section aria-labelledby="send-title">
+      <h2 id="send-title">Gửi vào máy tính</h2>
+      <label class="button primary" for="picker">Chọn ảnh, video, file</label>
+      <input id="picker" type="file" multiple>
+      <p id="hint" class="muted"></p>
+      <ul id="uploads" aria-live="polite"></ul>
+    </section>
+
+    <section aria-labelledby="receive-title">
+      <h2 id="receive-title">Tải từ máy tính</h2>
+      <p id="empty" class="muted">Chưa có file nào. Trên máy tính, thêm file rồi bấm “Cho điện thoại tải”.</p>
+      <div id="shares"></div>
+    </section>
+    <details>
+      <summary>Lần sau khỏi quét mã</summary>
+      <p id="shortcut" class="muted"></p>
+    </details>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

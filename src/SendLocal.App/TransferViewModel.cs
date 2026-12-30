@@ -3,6 +3,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SendLocal.Core;
+using SendLocal.Web;
 
 namespace SendLocal.App;
 
@@ -45,6 +46,23 @@ public sealed partial class TransferViewModel : ObservableObject
             transfer.TotalBytes, transfer.Progress, transfer.Cancel, decision);
     }
 
+    public static TransferViewModel FromPhone(PhoneUpload upload, string folder)
+    {
+        var names = upload.Files.Take(3).Select(f => f.Name);
+        var preview = string.Join(", ", names) + (upload.Files.Count > 3 ? "…" : "");
+        return new("Nhận từ điện thoại", $"{Describe(upload.Files.Count, upload.TotalBytes)} · {preview}",
+            upload.TotalBytes, upload.Progress, upload.Cancel, null)
+        { SavedTo = folder, Status = "Đang bắt đầu nhận…" };
+    }
+
+    /// <summary>Stays active until the user stops sharing; its progress counts downloaded files, not bytes.</summary>
+    public static TransferViewModel ForPhone(PhoneShare share, string? phone, Action stop) =>
+        new(phone is null ? "Cho điện thoại tải" : $"Gửi tới {phone}", Describe(share.Plan.FileCount, share.Plan.TotalBytes), 0, new TransferProgress(), stop, null)
+        { _share = share, CancelText = "Ngừng chia sẻ" };
+
+    private PhoneShare? _share;
+
+    public string CancelText { get; private init; } = "Hủy";
     public string Title { get; }
     public string Summary { get; }
     public string? SavedTo { get; private set; }
@@ -70,6 +88,11 @@ public sealed partial class TransferViewModel : ObservableObject
     /// <summary>Called a few times per second by the window's timer.</summary>
     public void Refresh()
     {
+        if (_share is not null)
+        {
+            RefreshShare(_share);
+            return;
+        }
         var bytes = _progress.Bytes;
         if (!IsActive || (_progress.CurrentFile.Length == 0 && bytes == 0)) return;
         State = TransferState.Running;
@@ -93,10 +116,20 @@ public sealed partial class TransferViewModel : ObservableObject
         Status = $"{ByteSize.Format(bytes)} / {ByteSize.Format(_totalBytes)} · {ByteSize.Format(_speed)}/s{remaining} · {Path.GetFileName(_progress.CurrentFile)}";
     }
 
-    public void Finish(string? error)
+    private void RefreshShare(PhoneShare share)
+    {
+        if (!IsActive) return;
+        var (done, total) = (share.DownloadedCount, share.Plan.FileCount);
+        Percent = total == 0 ? 0 : 100.0 * done / total;
+        Status = done == 0
+            ? "Đã hiện trên trang web, đang chờ bấm tải trên điện thoại…"
+            : $"Điện thoại đã tải {done:N0}/{total:N0} file. File vẫn tải được đến khi bạn ngừng chia sẻ.";
+    }
+
+    public void Finish(string? error, string success = "Hoàn tất – mọi file khớp SHA-256 với bản gốc.")
     {
         _decision?.TrySetResult(false);
-        Status = error ?? "Hoàn tất – mọi file khớp SHA-256 với bản gốc.";
+        Status = error ?? success;
         if (error is null) Percent = 100;
         State = error is null ? TransferState.Succeeded : TransferState.Failed;
     }

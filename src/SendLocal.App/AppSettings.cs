@@ -1,11 +1,13 @@
 using System.IO;
 using System.Text.Json;
 using System.Runtime.InteropServices;
+using SendLocal.Web;
 
 namespace SendLocal.App;
 
 /// <summary>User preferences, stored per Windows account.</summary>
-public sealed record AppSettings(string DeviceName, string InboxFolder)
+/// <param name="PhoneKey">Secret part of the phone page's address; null until the user first connects a phone.</param>
+public sealed record AppSettings(string DeviceName, string InboxFolder, string? PhoneKey = null)
 {
     private static readonly string FilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SendLocal", "settings.json");
@@ -20,7 +22,8 @@ public sealed record AppSettings(string DeviceName, string InboxFolder)
             if (saved is null) return Default;
             return new AppSettings(
                 string.IsNullOrWhiteSpace(saved.DeviceName) ? Default.DeviceName : saved.DeviceName,
-                Path.IsPathFullyQualified(saved.InboxFolder ?? "") ? saved.InboxFolder! : Default.InboxFolder);
+                Path.IsPathFullyQualified(saved.InboxFolder ?? "") ? saved.InboxFolder! : Default.InboxFolder,
+                PhoneServer.IsValidKey(saved.PhoneKey) ? saved.PhoneKey : null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

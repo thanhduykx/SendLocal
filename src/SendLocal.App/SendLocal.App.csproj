@@ -13,6 +13,8 @@
   <ItemGroup>
     <Resource Include="app.ico" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <ProjectReference Include="..\SendLocal.Core\SendLocal.Core.csproj" />
+    <ProjectReference Include="..\SendLocal.Web\SendLocal.Web.csproj" />
   </ItemGroup>
 </Project>

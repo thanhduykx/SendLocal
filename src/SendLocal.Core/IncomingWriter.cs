@@ -10,7 +10,6 @@ namespace SendLocal.Core;
 internal sealed class IncomingWriter : IDisposable
 {
     private static readonly Lock FolderNaming = new();
-    private static readonly DateTime OldestFileTime = new(1601, 1, 2, 0, 0, 0, DateTimeKind.Utc);
 
     private readonly string _root;
     private readonly string _staging;
@@ -21,9 +20,8 @@ internal sealed class IncomingWriter : IDisposable
     {
         _transfer = transfer;
         _root = Directory.CreateDirectory(folder).FullName;
-        EnsureFreeSpace();
-        _staging = Path.Combine(_root, $".sendlocal-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(_staging).Attributes |= FileAttributes.Hidden;
+        Inbox.EnsureFreeSpace(_root, transfer.TotalBytes);
+        _staging = Inbox.CreateStagingFolder(_root);
     }
 
     /// <summary>Returns the paths whose content did not match the sender's hash.</summary>
@@ -103,25 +101,8 @@ internal sealed class IncomingWriter : IDisposable
 
     private void Publish(string part, FileEntry entry, string[] names)
     {
-        if (entry.CreatedUtc > OldestFileTime) File.SetCreationTimeUtc(part, entry.CreatedUtc);
-        if (entry.ModifiedUtc > OldestFileTime) File.SetLastWriteTimeUtc(part, entry.ModifiedUtc);
-
         var folder = names.Length == 1 ? _root : MapFolder(names[..^1]);
-        Directory.CreateDirectory(folder);
-        foreach (var name in SafePath.Candidates(names[^1]))
-        {
-            var target = Path.Combine(folder, name);
-            if (Path.Exists(target)) continue;
-            try
-            {
-                File.Move(part, target, overwrite: false);
-                return;
-            }
-            catch (IOException) when (Path.Exists(target))
-            {
-                // Another transfer took this name in between; try the next one.
-            }
-        }
+        Inbox.Publish(part, folder, names[^1], entry.ModifiedUtc, entry.CreatedUtc);
     }
 
     /// <summary>Resolves a folder path, giving the top folder a fresh name if one like it already exists.</summary>
@@ -139,25 +120,5 @@ internal sealed class IncomingWriter : IDisposable
         return Path.Combine([top, .. names[1..]]);
     }
 
-    private void EnsureFreeSpace()
-    {
-        long free;
-        try
-        {
-            free = new DriveInfo(Path.GetPathRoot(_root)!).AvailableFreeSpace;
-        }
-        catch (Exception ex) when (ex is ArgumentException or IOException)
-        {
-            return; // Network shares have no DriveInfo; a full disk then surfaces while writing.
-        }
-        if (free < _transfer.TotalBytes)
-            throw new TransferException(
-                $"Ổ đĩa không đủ chỗ trống (cần {ByteSize.Format(_transfer.TotalBytes)}, còn {ByteSize.Format(free)}).");
-    }
-
-    public void Dispose()
-    {
-        try { Directory.Delete(_staging, recursive: true); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* leftover is hidden and harmless */ }
-    }
+    public void Dispose() => Inbox.DeleteStagingFolder(_staging);
 }

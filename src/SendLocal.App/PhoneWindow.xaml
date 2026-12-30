@@ -1,0 +1,32 @@
+<Window x:Class="SendLocal.App.PhoneWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kết nối điện thoại" Icon="app.ico" Width="420" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Show" />
+    </Window.Resources>
+    <StackPanel Margin="24">
+        <TextBlock FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
+                   Text="Quét mã này bằng camera điện thoại, trang sẽ mở trong Chrome" />
+        <Border Margin="0,16" Padding="4" Background="White" CornerRadius="8" HorizontalAlignment="Center">
+            <Image Source="{Binding QrCode}" Width="280" Height="280" RenderOptions.BitmapScalingMode="NearestNeighbor"
+                   AutomationProperties.Name="Mã QR mở trang SendLocal trên điện thoại" />
+        </Border>
+        <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="Hoặc gõ địa chỉ này vào Chrome" />
+        <TextBox Margin="0,6,0,0" IsReadOnly="True" Text="{Binding Url, Mode=OneWay}" AutomationProperties.Name="Địa chỉ trang" />
+        <StackPanel Margin="0,14,0,0" Visibility="{Binding HasSeveralNetworks, Converter={StaticResource Show}}">
+            <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                       Text="Mạng mà điện thoại đang dùng" />
+            <ComboBox Margin="0,6,0,0" HorizontalAlignment="Stretch" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}"
+                      AutomationProperties.Name="Mạng mà điện thoại đang dùng" />
+        </StackPanel>
+        <TextBlock Margin="0,16,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="Chỉ cần quét một lần: lưu trang ra màn hình chính của điện thoại, lần sau chạm vào là dùng được. Điện thoại phải cùng Wi-Fi với máy này. Phải quét lại nếu IP của máy này đổi." />
+        <TextBlock Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="Ai có địa chỉ này và ở cùng mạng đều gửi, tải file được. Đổi mã để chặn các điện thoại cũ." />
+        <TextBlock Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                   Text="{Binding PortWarning}" />
+        <Button Margin="0,8,0,0" Content="Đổi mã" Command="{Binding ReplaceKeyCommand}" />
+    </StackPanel>
+</Window>

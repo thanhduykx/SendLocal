@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="SendLocal.Web" />
     <InternalsVisibleTo Include="SendLocal.Tests" />
   </ItemGroup>
 </Project>

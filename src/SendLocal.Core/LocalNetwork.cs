@@ -4,6 +4,8 @@ using System.Net.Sockets;
 
 namespace SendLocal.Core;
 
+public sealed record LocalAddress(IPAddress Address, string NetworkName);
+
 public static class LocalNetwork
 {
     /// <summary>True for loopback, RFC 1918, link-local and CGNAT (used by Tailscale) IPv4 addresses.</summary>
@@ -23,11 +25,21 @@ public static class LocalNetwork
         };
     }
 
-    /// <summary>This machine's addresses on real networks: those with a gateway come first.</summary>
+    /// <summary>This machine's addresses on networks that have a gateway (its Wi-Fi or cable connection).</summary>
     public static IReadOnlyList<IPAddress> GetAddresses() =>
         [.. ActiveAddresses()
             .Where(a => a.HasGateway)
             .Select(a => a.Info.Address)];
+
+    /// <summary>
+    /// Every private address another device might use, best guess first. Networks without a gateway are included
+    /// because that is what this PC's own mobile hotspot looks like.
+    /// </summary>
+    public static IReadOnlyList<LocalAddress> GetReachableAddresses() =>
+        [.. ActiveAddresses()
+            .Where(a => IsLocal(a.Info.Address) && a.Info.Address.GetAddressBytes()[0] != 169)
+            .OrderByDescending(a => a.HasGateway)
+            .Select(a => new LocalAddress(a.Info.Address, a.Name))];
 
     /// <summary>The directed broadcast address of every subnet this machine is attached to.</summary>
     public static IReadOnlyList<IPAddress> GetBroadcastAddresses() =>
@@ -44,7 +56,7 @@ public static class LocalNetwork
         return new IPAddress(bytes);
     }
 
-    private static IEnumerable<(UnicastIPAddressInformation Info, bool HasGateway)> ActiveAddresses()
+    private static IEnumerable<(UnicastIPAddressInformation Info, bool HasGateway, string Name)> ActiveAddresses()
     {
         foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
         {
@@ -55,7 +67,7 @@ public static class LocalNetwork
             var hasGateway = properties.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork);
             foreach (var info in properties.UnicastAddresses)
                 if (info.Address.AddressFamily == AddressFamily.InterNetwork)
-                    yield return (info, hasGateway);
+                    yield return (info, hasGateway, nic.Name);
         }
     }
 }

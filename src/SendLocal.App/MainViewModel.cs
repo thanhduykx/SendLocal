@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using SendLocal.Core;
+using SendLocal.Web;
 
 namespace SendLocal.App;
 
@@ -16,7 +17,7 @@ public sealed record PickedItem(string Path)
     public string Icon => Directory.Exists(Path) ? "\uE8B7" : "\uE8A5";
 }
 
-public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, IAsyncDisposable
+public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, IPhoneHandler, IAsyncDisposable
 {
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly DeviceIdentity _identity = DeviceIdentity.Create();
@@ -24,19 +25,26 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
     private readonly PeerDiscovery? _discovery;
     private readonly DispatcherTimer _refresh;
     private readonly Dictionary<IncomingTransfer, TransferViewModel> _incoming = [];
+    private readonly Dictionary<PhoneUpload, TransferViewModel> _phoneUploads = [];
     private CancellationTokenSource _scan = new();
+    private Task<PhoneServer>? _phone;
+    private string? _phoneKey;
+    // Read by web requests on background threads.
+    private volatile string _phoneDeviceName = "";
+    private volatile string _phoneInbox = "";
 
     public MainViewModel()
     {
         var settings = AppSettings.Load();
         DeviceName = settings.DeviceName;
         InboxFolder = settings.InboxFolder;
+        _phoneKey = settings.PhoneKey;
 
         _receiver = new FileReceiver(_identity, this);
         try
         {
             _discovery = new PeerDiscovery(_identity.Id, DeviceName, _receiver.Port);
-            _discovery.PeersChanged += () => _dispatcher.InvokeAsync(RefreshPeers);
+            _discovery.PeersChanged += () => _dispatcher.InvokeAsync(RefreshTargets);
         }
         catch (SocketException)
         {
@@ -45,12 +53,17 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
 
         _refresh = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) => Tick(), _dispatcher);
         Tick();
+        // A phone that was connected before has the address saved, so the page must be there without any click.
+        if (_phoneKey is not null) _ = GetPhoneServerAsync();
     }
 
     /// <summary>Raised when an offer needs the user's attention.</summary>
     public event Action? AttentionNeeded;
 
-    public ObservableCollection<Peer> Peers { get; } = [];
+    /// <summary>Raised when the QR code for phones should be shown.</summary>
+    public event Action<PhoneViewModel>? PhonePageRequested;
+
+    public ObservableCollection<SendTarget> Targets { get; } = [];
     public ObservableCollection<PickedItem> Items { get; } = [];
     public ObservableCollection<TransferViewModel> Transfers { get; } = [];
     public bool HasActiveTransfers => Transfers.Any(t => t.IsActive);
@@ -63,27 +76,30 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
-    public partial Peer? SelectedPeer { get; set; }
+    public partial SendTarget? SelectedTarget { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
     public partial string ManualAddress { get; set; } = "";
 
+    partial void OnInboxFolderChanged(string value) => _phoneInbox = value;
+
     partial void OnDeviceNameChanged(string value)
     {
+        _phoneDeviceName = EffectiveName(value);
         if (_discovery is null || EffectiveName(value) is not { } name) return;
         _discovery.DeviceName = name;
         SaveSettings();
     }
 
-    partial void OnSelectedPeerChanged(Peer? value)
+    partial void OnSelectedTargetChanged(SendTarget? value)
     {
         if (value is not null) ManualAddress = "";
     }
 
     partial void OnManualAddressChanged(string value)
     {
-        if (value.Length > 0) SelectedPeer = null;
+        if (value.Length > 0) SelectedTarget = null;
     }
 
     private static string EffectiveName(string value) =>
@@ -91,7 +107,7 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
 
     private void SaveSettings()
     {
-        try { new AppSettings(EffectiveName(DeviceName), InboxFolder).Save(); }
+        try { new AppSettings(EffectiveName(DeviceName), InboxFolder, _phoneKey).Save(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Notice = $"Không lưu được cài đặt: {ex.Message}";
@@ -103,19 +119,25 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
     private void Tick()
     {
         foreach (var transfer in Transfers) transfer.Refresh();
+        RefreshTargets();
         if (_ticks++ % 25 != 0) return;
         var addresses = string.Join(", ", LocalNetwork.GetAddresses());
         var port = _receiver.Port == FileReceiver.DefaultPort ? "" : $" (cổng {_receiver.Port})";
         OwnAddress = addresses.Length == 0 ? "Chưa kết nối mạng" : addresses + port;
     }
 
-    private void RefreshPeers()
+    private void RefreshTargets()
     {
-        var selectedId = SelectedPeer?.Id;
-        Peers.Clear();
-        foreach (var peer in _discovery!.Peers) Peers.Add(peer);
-        SelectedPeer = Peers.FirstOrDefault(p => p.Id == selectedId)
-            ?? (Peers.Count == 1 && ManualAddress.Length == 0 ? Peers[0] : null);
+        SendTarget[] found = [
+            .. (_discovery?.Peers ?? []).Select(p => new PcTarget(p)),
+            .. (PhoneServerIfRunning?.Visitors ?? []).Select(v => new PhoneTarget(v))];
+        if (found.SequenceEqual(Targets)) return; // Rebuilding would disturb the list while the user is choosing.
+
+        var selectedId = SelectedTarget?.Id;
+        Targets.Clear();
+        foreach (var target in found) Targets.Add(target);
+        SelectedTarget = Targets.FirstOrDefault(t => t.Id == selectedId)
+            ?? (Targets.Count == 1 && ManualAddress.Length == 0 ? Targets[0] : null);
     }
 
     // ---- Choosing what to send ----
@@ -159,6 +181,7 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
     private async Task UpdateSummaryAsync()
     {
         SendCommand.NotifyCanExecuteChanged();
+        SendToPhoneCommand.NotifyCanExecuteChanged();
         await _scan.CancelAsync();
         _scan = new CancellationTokenSource();
         var token = _scan.Token;
@@ -182,38 +205,47 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
 
     // ---- Sending ----
 
-    private bool CanSend() => Items.Count > 0 && (SelectedPeer is not null || ManualAddress.Trim().Length > 0);
+    private bool CanSend() => Items.Count > 0 && (SelectedTarget is not null || ManualAddress.Trim().Length > 0);
 
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendAsync()
     {
         Notice = "";
+        if (SelectedTarget is PhoneTarget { Visitor: var phone })
+        {
+            await ShareWithPhonesAsync(phone);
+            return;
+        }
         if (ResolveTarget() is not var (endPoint, id, name))
         {
             Notice = "Địa chỉ IP không hợp lệ. Ví dụ: 192.168.1.20";
             return;
         }
 
-        SendPlan plan;
+        if (await TakePlanAsync() is { } plan) _ = RunSendAsync(endPoint, id, name, plan);
+    }
+
+    /// <summary>Scans the chosen items and empties the list, or explains why that failed and returns null.</summary>
+    private async Task<SendPlan?> TakePlanAsync()
+    {
         try
         {
             var paths = Items.Select(i => i.Path).ToArray();
-            plan = await Task.Run(() => SendPlan.Build(paths));
+            var plan = await Task.Run(() => SendPlan.Build(paths));
+            Items.Clear();
+            _ = UpdateSummaryAsync();
+            return plan;
         }
         catch (Exception ex)
         {
             Notice = TransferException.Describe(ex);
-            return;
+            return null;
         }
-
-        Items.Clear();
-        _ = UpdateSummaryAsync();
-        _ = RunSendAsync(endPoint, id, name, plan);
     }
 
     private (IPEndPoint EndPoint, string? Id, string Name)? ResolveTarget()
     {
-        if (SelectedPeer is { } peer) return (peer.EndPoint, peer.Id, peer.Name);
+        if (SelectedTarget is PcTarget { Peer: var peer }) return (peer.EndPoint, peer.Id, peer.Name);
         if (!IPEndPoint.TryParse(ManualAddress.Trim(), out var parsed) || parsed.AddressFamily != AddressFamily.InterNetwork)
             return null;
         if (parsed.Port == 0) parsed.Port = FileReceiver.DefaultPort;
@@ -273,6 +305,87 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
         });
     }
 
+    // ---- Phones ----
+
+    private PhoneServer? PhoneServerIfRunning => _phone is { IsCompletedSuccessfully: true } ? _phone.Result : null;
+
+    /// <summary>The web server never runs for someone who has not asked for the phone page at least once.</summary>
+    private async Task<PhoneServer?> GetPhoneServerAsync()
+    {
+        if (_phoneKey is null)
+        {
+            _phoneKey = PhoneServer.CreateKey();
+            SaveSettings();
+        }
+        try
+        {
+            var key = _phoneKey;
+            return await (_phone ??= Task.Run(() => PhoneServer.StartAsync(this, key)));
+        }
+        catch (Exception ex)
+        {
+            _phone = null;
+            Notice = $"Không mở được trang cho điện thoại: {ex.Message}";
+            return null;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenPhonePageAsync()
+    {
+        Notice = "";
+        if (await GetPhoneServerAsync() is { } server) PhonePageRequested?.Invoke(new PhoneViewModel(server, SavePhoneKey));
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSendToPhone))]
+    private Task SendToPhoneAsync() => ShareWithPhonesAsync(null);
+
+    /// <summary>Puts the files on the web page, for one phone or (null) for every phone that opens it.</summary>
+    private async Task ShareWithPhonesAsync(PhoneVisitor? phone)
+    {
+        Notice = "";
+        if (await GetPhoneServerAsync() is not { } server || await TakePlanAsync() is not { } plan) return;
+        if (plan.FileCount == 0)
+        {
+            Notice = "Không có file nào để gửi.";
+            return;
+        }
+
+        var share = server.Share(plan, phone?.Address);
+        TransferViewModel? card = null;
+        card = TransferViewModel.ForPhone(share, phone is null ? null : $"{phone.Name} ({phone.Address})", () =>
+        {
+            share.Stop();
+            if (card is { IsActive: true }) Finish(card, null, "Đã ngừng chia sẻ.");
+        });
+        Show(card);
+        if (server.Visitors.Count == 0) PhonePageRequested?.Invoke(new PhoneViewModel(server, SavePhoneKey));
+    }
+
+    private void SavePhoneKey(string key)
+    {
+        _phoneKey = key;
+        SaveSettings();
+    }
+
+    private bool CanSendToPhone() => Items.Count > 0;
+
+    string IPhoneHandler.DeviceName => _phoneDeviceName;
+    string IPhoneHandler.InboxFolder => _phoneInbox;
+
+    void IPhoneHandler.UploadStarted(PhoneUpload upload) => _dispatcher.InvokeAsync(() =>
+    {
+        var card = TransferViewModel.FromPhone(upload, _phoneInbox);
+        _phoneUploads[upload] = card;
+        Show(card);
+    });
+
+    void IPhoneHandler.UploadFinished(PhoneUpload upload, Exception? error) => _dispatcher.InvokeAsync(() =>
+    {
+        if (_phoneUploads.Remove(upload, out var card))
+            Finish(card, error is null ? null : TransferException.Describe(error), "Hoàn tất – mọi file khớp SHA-256 với file điện thoại đã gửi.");
+    });
+
     // ---- Transfer list ----
 
     private void Show(TransferViewModel card)
@@ -281,9 +394,10 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
         SleepBlocker.Set(true);
     }
 
-    private void Finish(TransferViewModel card, string? error)
+    private void Finish(TransferViewModel card, string? error, string? success = null)
     {
-        card.Finish(error);
+        if (success is null) card.Finish(error);
+        else card.Finish(error, success);
         SleepBlocker.Set(HasActiveTransfers);
     }
 
@@ -314,6 +428,7 @@ public sealed partial class MainViewModel : ObservableObject, IIncomingHandler, 
     public async ValueTask DisposeAsync()
     {
         _refresh.Stop();
+        if (PhoneServerIfRunning is { } phone) await phone.DisposeAsync().ConfigureAwait(false);
         if (_discovery is not null) await _discovery.DisposeAsync().ConfigureAwait(false);
         await _receiver.DisposeAsync().ConfigureAwait(false);
         _identity.Dispose();

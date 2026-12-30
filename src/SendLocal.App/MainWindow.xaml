@@ -61,23 +61,31 @@
 
             <Border Grid.Row="2" Style="{StaticResource Card}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Heading}" Text="Gửi tới máy" />
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Heading}" Text="Gửi tới" />
                     <StackPanel DockPanel.Dock="Bottom">
-                        <TextBlock Style="{StaticResource Muted}" Margin="0,10,0,6" Text="Hoặc nhập IP của máy nhận" />
+                        <Button HorizontalAlignment="Stretch" Command="{Binding OpenPhonePageCommand}" AutomationProperties.Name="Kết nối điện thoại">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" FontSize="16" Text="&#xE8EA;" />
+                                <TextBlock Margin="8,0,0,0" Text="Kết nối điện thoại" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,14,0,6" Text="Hoặc nhập IP của máy nhận" />
                         <TextBox AutomationProperties.Name="IP máy nhận"
                                  Text="{Binding ManualAddress, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
                     <Grid Margin="0,10,0,0">
-                        <ListBox ItemsSource="{Binding Peers}" SelectedItem="{Binding SelectedPeer}"
-                                 AutomationProperties.Name="Các máy tìm thấy" Background="Transparent" BorderThickness="0"
+                        <ListBox ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}"
+                                 AutomationProperties.Name="Các thiết bị tìm thấy" Background="Transparent" BorderThickness="0"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" Margin="2,6">
-                                        <TextBlock Style="{StaticResource Glyph}" FontSize="20" Text="&#xE7F4;" />
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="20" Text="{Binding Icon}" />
                                         <StackPanel Margin="12,0,0,0">
-                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="170" />
-                                            <TextBlock Style="{StaticResource Muted}" Text="{Binding EndPoint.Address}" />
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="190" HorizontalAlignment="Left" />
+                                            <TextBlock Style="{StaticResource Muted}" MaxWidth="190" HorizontalAlignment="Left">
+                                                <Run Text="{Binding Address, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Kind, Mode=OneWay}" />
+                                            </TextBlock>
                                         </StackPanel>
                                     </StackPanel>
                                 </DataTemplate>
@@ -85,12 +93,12 @@
                         </ListBox>
                         <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12"
                                    TextWrapping="Wrap" VerticalAlignment="Center" TextAlignment="Center"
-                                   Text="Đang tìm… Hãy mở SendLocal trên máy kia, cùng mạng với máy này.">
+                                   Text="Chưa thấy thiết bị nào. Mở SendLocal trên máy kia, hoặc bấm Kết nối điện thoại.">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Peers.Count}" Value="0">
+                                        <DataTrigger Binding="{Binding Targets.Count}" Value="0">
                                             <Setter Property="Visibility" Value="Visible" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -122,7 +130,8 @@
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                         <Button DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" Padding="28,8"
                                 Content="Gửi" Command="{Binding SendCommand}" />
-                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" Content="Xóa danh sách" Command="{Binding ClearCommand}" />
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" Padding="14,8" Content="Cho điện thoại tải" Command="{Binding SendToPhoneCommand}" />
+                        <Button DockPanel.Dock="Right" Margin="0,0,8,0" Padding="14,8" Content="Xóa danh sách" Command="{Binding ClearCommand}" />
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
                             <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" FontSize="12"
@@ -187,7 +196,7 @@
                                                     Visibility="{Binding NeedsAnswer, Converter={StaticResource Show}}" />
                                             <Button Content="Từ chối" Margin="8,0,0,0" Command="{Binding DeclineCommand}"
                                                     Visibility="{Binding NeedsAnswer, Converter={StaticResource Show}}" />
-                                            <Button Content="Hủy" Command="{Binding CancelCommand}"
+                                            <Button Content="{Binding CancelText}" Command="{Binding CancelCommand}"
                                                     Visibility="{Binding CanCancel, Converter={StaticResource Show}}" />
                                             <Button Content="Mở thư mục" Margin="0,0,8,0" Command="{Binding OpenCommand}"
                                                     Visibility="{Binding CanOpen, Converter={StaticResource Show}}" />
